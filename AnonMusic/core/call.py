@@ -38,6 +38,7 @@ from strings import get_string
 
 autoend = {}
 counter = {}
+_stream_end_locks: dict[int, asyncio.Lock] = {}
 
 
 async def _clear_(chat_id: int):
@@ -526,7 +527,13 @@ class Call(PyTgCalls):
                         types.StreamEnded.Type.AUDIO,
                         types.StreamEnded.Type.VIDEO,
                     ):
-                        await self.change_stream(_client, update.chat_id)
+                        lock = _stream_end_locks.setdefault(
+                            update.chat_id, asyncio.Lock()
+                        )
+                        if lock.locked():
+                            return
+                        async with lock:
+                            await self.change_stream(_client, update.chat_id)
                 elif isinstance(update, types.ChatUpdate):
                     if update.status in [
                         types.ChatUpdate.Status.KICKED,
