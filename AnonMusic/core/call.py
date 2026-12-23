@@ -4,6 +4,7 @@
 
 
 import asyncio
+import inspect
 import os
 from datetime import datetime, timedelta
 
@@ -55,7 +56,7 @@ class Call(PyTgCalls):
             api_hash=config.API_HASH,
             session_string=str(config.STRING1),
         )
-        self.one = PyTgCalls(self.userbot1, cache_duration=100)
+        self.one = PyTgCalls(self.userbot1)
 
         self.userbot2 = Client(
             name="AnonXAss2",
@@ -63,7 +64,7 @@ class Call(PyTgCalls):
             api_hash=config.API_HASH,
             session_string=str(config.STRING2),
         )
-        self.two = PyTgCalls(self.userbot2, cache_duration=100)
+        self.two = PyTgCalls(self.userbot2)
 
         self.userbot3 = Client(
             name="AnonXAss3",
@@ -71,7 +72,7 @@ class Call(PyTgCalls):
             api_hash=config.API_HASH,
             session_string=str(config.STRING3),
         )
-        self.three = PyTgCalls(self.userbot3, cache_duration=100)
+        self.three = PyTgCalls(self.userbot3)
 
         self.userbot4 = Client(
             name="AnonXAss4",
@@ -79,7 +80,7 @@ class Call(PyTgCalls):
             api_hash=config.API_HASH,
             session_string=str(config.STRING4),
         )
-        self.four = PyTgCalls(self.userbot4, cache_duration=100)
+        self.four = PyTgCalls(self.userbot4)
 
         self.userbot5 = Client(
             name="AnonXAss5",
@@ -87,7 +88,7 @@ class Call(PyTgCalls):
             api_hash=config.API_HASH,
             session_string=str(config.STRING5),
         )
-        self.five = PyTgCalls(self.userbot5, cache_duration=100)
+        self.five = PyTgCalls(self.userbot5)
 
     def _build_stream(
         self,
@@ -226,7 +227,8 @@ class Call(PyTgCalls):
         assistant = await group_assistant(self, chat_id)
         try:
             check = db.get(chat_id)
-            check.pop(0)
+            if check:
+                check.pop(0)
         except Exception:
             pass
         await remove_active_video_chat(chat_id)
@@ -478,16 +480,19 @@ class Call(PyTgCalls):
 
     async def ping(self):
         pings = []
-        if config.STRING1:
-            pings.append(self.one.ping)
-        if config.STRING2:
-            pings.append(self.two.ping)
-        if config.STRING3:
-            pings.append(self.three.ping)
-        if config.STRING4:
-            pings.append(self.four.ping)
-        if config.STRING5:
-            pings.append(self.five.ping)
+        for string, client in [
+            (config.STRING1, self.one),
+            (config.STRING2, self.two),
+            (config.STRING3, self.three),
+            (config.STRING4, self.four),
+            (config.STRING5, self.five),
+        ]:
+            if not string:
+                continue
+            val = client.ping() if callable(client.ping) else client.ping
+            if inspect.isawaitable(val):
+                val = await val
+            pings.append(val)
         return str(round(sum(pings) / len(pings), 3)) if pings else "0"
 
     async def start(self):
@@ -517,7 +522,10 @@ class Call(PyTgCalls):
             @client.on_update()
             async def _update_handler(_, update: types.Update, _client=client):
                 if isinstance(update, types.StreamEnded):
-                    if update.stream_type == types.StreamEnded.Type.AUDIO:
+                    if update.stream_type in (
+                        types.StreamEnded.Type.AUDIO,
+                        types.StreamEnded.Type.VIDEO,
+                    ):
                         await self.change_stream(_client, update.chat_id)
                 elif isinstance(update, types.ChatUpdate):
                     if update.status in [
